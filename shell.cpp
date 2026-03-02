@@ -3,6 +3,8 @@
 #include <string>
 #include <sstream>
 #include <vector>
+#include <tuple>
+#include <unistd.h>
 using namespace std;
 
 class Shell
@@ -35,6 +37,20 @@ public:
         return args;
     }
 
+    vector<string> split_path(const string &path)
+    {
+        /* Splits a PATH string into vector of directories */
+
+        vector<string> paths;
+        stringstream ss(path);
+        string dir;
+        while (getline(ss, dir, ':'))
+        {
+            paths.push_back(dir);
+        }
+        return paths;
+    }
+
     void execute_command(vector<string> &args)
     {
         /* Executes a command given the vector of arguments*/
@@ -60,12 +76,29 @@ public:
                 {
                     cout << args[1] << " is a shell builtin" << endl;
                 }
+                else if (get<0>(type_path(args))){
+                    cout << args[1] <<" is " << get<1>(type_path(args)) << endl;
+                }
                 else
                 {
                     cout << args[1] << ": not found" << endl;
                 }
             }
         }
+    }
+
+    tuple<bool, string> type_path(vector<string> &args)
+    {
+        vector<string> paths = split_path(getenv("PATH"));
+        for (auto &dir : paths)
+        {
+            string full_path = dir + "/" + args[1];
+            if (access(full_path.c_str(), X_OK) == 0)
+            {
+                return make_tuple(true, full_path);
+            }
+        }
+        return make_tuple(false, "");
     }
 };
 
@@ -78,6 +111,8 @@ int main()
         string command;
         getline(cin, command);
         vector<string> args = shell.read_command(command);
+
+        if (args.empty()) continue;
 
         if (!shell.valid_command(args[0]))
         {
